@@ -756,6 +756,11 @@ static void controller_start(struct SupUsb *u)
 
 static void task_request(struct SupUsb *u, struct IOUsbHWReq *req)
 {
+    if (req->iouh_DriverPrivate2) {
+        /* aborted while it waited in the port */
+        finish(req, IOERR_ABORTED);
+        return;
+    }
     switch (req->iouh_Req.io_Command) {
     case UHCMD_USBRESET:
         controller_start(u);

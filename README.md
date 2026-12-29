@@ -19,13 +19,16 @@ register layout; it contains no code of another driver.
 - All data are copied through pages of the driver, so that the controller only touches memory it reaches.
 
 Not done: isochronous transfers and the real-time commands, bus suspend / resume, high speed (the EHCI
-function is left alone, so the ports stay with the OHCI function - nothing works behind a high-speed hub),
+function is left alone; that the ports then stay with the OHCI function is the usual behaviour and was not
+checked in the chip's datasheet - nothing works behind a high-speed hub),
 bandwidth accounting and interrupt intervals, a closing empty packet after OUT data that fill whole packets,
 control transfers with more than 16 KiB of data, more than one controller, unloading.
 
 Open for real hardware: processor caches against the controller's memory accesses, use of the interrupt
 line, the limits of the card's PCI bridge for memory the controller may reach (taken as 40000000-BFFFFFFF on
-a bridge of the G-REX kind).
+a bridge of the G-REX kind; `lsata.device` takes 40000000-7FFFFFFF for the same bridge - to be made one), and
+stopping the controller before a restart of the machine: left running, a real controller goes on writing
+its frame number into memory unless the card resets its PCI side.
 
 ## Tested (emulator only, 2026-12-29)
 
@@ -34,7 +37,7 @@ from memory of the OHCI layout - so the model and the driver may share a misread
 driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Neptune's ROM start module:
 
 - Kickstart 3.1 and 3.2: Neptune opens the driver, finds the root hub and both devices, gives them
-  addresses and configures them; no transfer ends with an error.
+  addresses and configures them; no transfer ends with an error (counted in the 3.1 run).
 - A text typed by the test keyboard arrives in a console window (`hello`, `sup1200 ok`).
 - The test mouse's reports are fetched; that the pointer moves was not looked at.
 
@@ -46,7 +49,8 @@ devices, mass storage, the boot menu of the card, anything on hardware.
     cmake -S . -B build [-DNEPTUNE_INCLUDE=<neptune>/include] [-DOPENPCI_INCLUDE=<openpci.library>]
     cmake --build build        # -> build/out/supusb.device
 
-Needs `m68k-amigaos-gcc` (`M68K_BIN`, default `/opt/amiga/bin`). Inside the SpeedUP PPC 1200 tree it is built
+Needs `m68k-amigaos-gcc` (`M68K_BIN`, default `/opt/amiga/bin`) and the headers of two other repositories:
+Neptune's `include/` and the openpci.library sources. A lone clone does not build without them. Inside the SpeedUP PPC 1200 tree it is built
 as a subdirectory when the option `SPEEDUP_ROM_USB` is on.
 
 ## Licence
