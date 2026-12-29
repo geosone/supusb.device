@@ -42,8 +42,17 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
 - A text typed by the test keyboard arrives in a console window (`hello`, `sup1200 ok`).
 - The test mouse's reports are fetched; that the pointer moves was not looked at.
 
-Not tested: bulk transfers, long transfers, time-outs, aborting, stalls, unplugging, a hub, more than two
-devices, mass storage, the boot menu of the card, anything on hardware.
+- The card's boot menu is operated with the test keyboard, and Esc held on it opens the menu.
+- The driver alone, without a USB stack (test program `sim/fsuae/usbhwtest.c` of the main project, 32
+  checks, all pass, also with the emulator's 68k data cache model): unit numbers, device query, bus reset,
+  root hub requests, control transfers with short answers allowed and not allowed, a refused request and
+  the recovery after it, an absent device address, data to the device, an interrupt transfer that gets a
+  report, one that ends by its NAK time-out, aborting a waiting transfer and a waiting root hub request.
+- The OHCI model itself was also driven by the AmigaOS 4.1 OHCI driver (Update 3), which enumerated both
+  test devices - so the model is not only this driver's reading of the specification.
+
+Not tested: bulk transfers, long transfers, unplugging, a hub, more than two devices, mass storage,
+anything on hardware.
 
 ## Build
 
