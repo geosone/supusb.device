@@ -62,7 +62,7 @@ LONG pciusb_not_a_program(void)
 #define REG(r, decl) register decl __asm(#r)
 
 #define DEV_VERSION  1
-#define DEV_REVISION 0
+#define DEV_REVISION 1
 
 /* openpci.library: called through the base kept in the device, no global base */
 #define OPCI(base, offset, type) ((type)((UBYTE *)(base)->openpci - (offset)))
@@ -72,11 +72,13 @@ typedef ULONG (*opci_read)(REG(d0, ULONG reg), REG(a0, struct pci_dev *dev), REG
 typedef void (*opci_write)(REG(d0, ULONG reg), REG(d1, ULONG value), REG(a0, struct pci_dev *dev),
                            REG(a6, struct Library *lib));
 typedef ULONG (*opci_master)(REG(a0, struct pci_dev *dev), REG(a6, struct Library *lib));
+typedef ULONG (*opci_addint)(REG(a0, struct Interrupt *server), REG(a1, struct pci_dev *dev), REG(a6, struct Library *lib));
 #define OPCI_BUS          30
 #define OPCI_FIND_CLASS   96
 #define OPCI_READ_WORD   114
 #define OPCI_WRITE_WORD  132
 #define OPCI_SET_MASTER  144
+#define OPCI_ADD_INT     150
 
 #define PCI_CLASS_OHCI 0x0C0310UL
 
@@ -85,6 +87,7 @@ typedef ULONG (*opci_master)(REG(a0, struct pci_dev *dev), REG(a6, struct Librar
 #define HcControl           0x04
 #define HcCommandStatus     0x08
 #define HcInterruptStatus   0x0c
+#define HcInterruptEnable   0x10
 #define HcInterruptDisable  0x14
 #define HcHCCA              0x18
 #define HcControlHeadED     0x20
@@ -163,7 +166,7 @@ struct SupUsb {
     struct Task *task, *opener;
     struct MsgPort port;                 /* requests for the task */
     struct MsgPort timer_port;
-    struct timerequest timer;
+    struct timerequest timer, pause;     /* the task's tick; its short waits */
     APTR memory;
     ULONG memory_size;
     volatile ULONG *hcca;
@@ -171,10 +174,14 @@ struct SupUsb {
     struct List pending, root_int;
     UWORD root_address, ports;
     UWORD toggle_in[128], toggle_out[128];
+    struct Interrupt irq;                /* the controller's interrupt, when the bus offers one */
+    BOOL irq_on;
+    ULONG irq_mask;                      /* the task's signal for it */
+    ULONG td_noint;                      /* TD_NOINT while there is no interrupt, else 0 */
 };
 
 static const char dev_name[] = "pciusb.device";
-static const char dev_id[] = "pciusb.device 1.0 (29.12.2026) SpeedUP PPC 1200 project\r\n";
+static const char dev_id[] = "pciusb.device 1.1 (30.12.2026) SpeedUP PPC 1200 project\r\n";
 static const char task_name[] = "pciusb.device";
 static const char text_maker[] = "SpeedUP PPC 1200 project";
 static const char text_product[] = "SpeedUP PPC 1200 USB (OHCI)";
@@ -219,10 +226,13 @@ static void new_list(struct List *l)
 
 static void wait_ms(struct SupUsb *u, ULONG ms)
 {
-    u->timer.tr_node.io_Command = TR_ADDREQUEST;
-    u->timer.tr_time.tv_secs = ms / 1000;
-    u->timer.tr_time.tv_micro = (ms % 1000) * 1000;
-    DoIO(&u->timer.tr_node);
+    /* a request of its own: the tick's request may be under way. Both answer to the same port, so the
+     * port's signal is set again afterwards - the tick's answer may have come in meanwhile. */
+    u->pause.tr_node.io_Command = TR_ADDREQUEST;
+    u->pause.tr_time.tv_secs = ms / 1000;
+    u->pause.tr_time.tv_micro = (ms % 1000) * 1000;
+    DoIO(&u->pause.tr_node);
+    SetSignal(1UL << u->timer_port.mp_SigBit, 1UL << u->timer_port.mp_SigBit);
 }
 
 static void finish(struct IOUsbHWReq *req, LONG error)
@@ -413,7 +423,7 @@ static void slot_pass(struct SupUsb *u, struct Slot *s)
 
         in = (sd->bmRequestType & 0x80) != 0;
         copy_bytes(setup, (const UBYTE *)sd, 8);
-        MEM_SET(td + 0, TD_NEW | TD_SETUP | TD_NOINT | TD_DATA0);
+        MEM_SET(td + 0, TD_NEW | TD_SETUP | u->td_noint | TD_DATA0);
         MEM_SET(td + 1, (ULONG)setup);
         MEM_SET(td + 3, (ULONG)setup + 7);
         n = 1;
@@ -426,7 +436,7 @@ static void slot_pass(struct SupUsb *u, struct Slot *s)
     s->pass_len = left;
     if (!in && left)
         copy_bytes(s->buf, (UBYTE *)req->iouh_Data + s->done, left);
-    flags = TD_NEW | TD_NOINT | (in ? TD_IN : TD_OUT);
+    flags = TD_NEW | u->td_noint | (in ? TD_IN : TD_OUT);
     while (at < left || (!control && n == 0)) {
         ULONG part = left - at > PAGE ? PAGE : left - at;
         volatile ULONG *t = td + 4 * n;
@@ -443,7 +453,7 @@ static void slot_pass(struct SupUsb *u, struct Slot *s)
     if (control) {
         volatile ULONG *t = td + 4 * n;
 
-        MEM_SET(t + 0, TD_NEW | TD_NOINT | TD_DATA1 | (in && left ? TD_OUT : TD_IN));
+        MEM_SET(t + 0, TD_NEW | u->td_noint | TD_DATA1 | (in && left ? TD_OUT : TD_IN));
         MEM_SET(t + 1, 0);
         MEM_SET(t + 3, 0);
         s->status_td = n++;
@@ -554,6 +564,8 @@ static void slot_poll(struct SupUsb *u, struct Slot *s, ULONG tick)
     struct IOUsbHWReq *req = s->req;
     ULONG head, tail, moved, cc;
 
+    if ((s->state == COOLING || s->state == STOPPING) && !tick)
+        return;                                       /* woken by an interrupt: no frame has passed for sure */
     if (s->state == COOLING) {
         s->state = FREE;
         return;
@@ -755,6 +767,8 @@ static void controller_start(struct SupUsb *u)
         u->ports = MAX_PORTS;
     wait_ms(u, 20);
     u->running = TRUE;
+    if (u->irq_on)                                    /* done queue and root hub changes wake the task */
+        reg_write(u, HcInterruptEnable, 0x80000042UL);
 }
 
 static void task_request(struct SupUsb *u, struct IOUsbHWReq *req)
@@ -817,11 +831,22 @@ static void task_request(struct SupUsb *u, struct IOUsbHWReq *req)
     }
 }
 
+/* Interrupt server on the PCI interrupt chain: when the controller asks, its master enable is switched off
+ * (so the line goes quiet) and the task is woken; the task acknowledges and switches it on again. */
+static ULONG irq_server(REG(a1, struct SupUsb *u))
+{
+    if (u->running && (reg_read(u, HcInterruptStatus) & reg_read(u, HcInterruptEnable) & 0x7fffffffUL)) {
+        reg_write(u, HcInterruptDisable, 0x80000000UL);
+        Signal(u->task, u->irq_mask);
+    }
+    return 0;                                         /* the chain goes on: other functions share the line */
+}
+
 static void driver_task(void)
 {
     struct SupUsb *u = (struct SupUsb *)FindTask(0)->tc_UserData;
-    ULONG port_bit, timer_bit, tick = TICK_IDLE, n;
-    BOOL ok = FALSE;
+    ULONG port_bit, timer_bit, tick = TICK_IDLE, sent = 0, elapsed, n;
+    BOOL ok = FALSE, timer_out = FALSE;
 
     u->port.mp_SigBit = AllocSignal(-1);
     u->port.mp_SigTask = FindTask(0);
@@ -831,8 +856,10 @@ static void driver_task(void)
     u->timer_port.mp_Flags = PA_SIGNAL;
     u->timer.tr_node.io_Message.mn_ReplyPort = &u->timer_port;
     u->timer.tr_node.io_Message.mn_Length = sizeof u->timer;
-    if (!OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, &u->timer.tr_node, 0))
+    if (!OpenDevice((STRPTR)"timer.device", UNIT_MICROHZ, &u->timer.tr_node, 0)) {
+        u->pause = u->timer;
         ok = TRUE;
+    }
     u->running = FALSE;
     u->task = ok ? FindTask(0) : 0;
     Signal(u->opener, SIGF_SINGLE);
@@ -842,27 +869,55 @@ static void driver_task(void)
     port_bit = 1UL << u->port.mp_SigBit;
     timer_bit = 1UL << u->timer_port.mp_SigBit;
 
+    /* the controller's interrupt, if the PCI library hands one out; without it the ticks below do all the work */
+    u->td_noint = TD_NOINT;
+    n = AllocSignal(-1);
+    if (n != (ULONG)-1) {
+        u->irq_mask = 1UL << n;
+        reg_write(u, HcInterruptDisable, 0xffffffffUL);
+        u->irq.is_Node.ln_Type = NT_INTERRUPT;
+        u->irq.is_Node.ln_Name = (char *)dev_name;
+        u->irq.is_Data = u;
+        u->irq.is_Code = (void (*)())irq_server;
+        if (OPCI(u, OPCI_ADD_INT, opci_addint)(&u->irq, u->pci, u->openpci)) {
+            u->irq_on = TRUE;
+            u->td_noint = 0;
+        }
+    }
+
     for (;;) {
         struct IOUsbHWReq *req;
         BOOL busy = FALSE;
 
-        u->timer.tr_node.io_Command = TR_ADDREQUEST;
-        u->timer.tr_time.tv_secs = 0;
-        u->timer.tr_time.tv_micro = tick * 1000;
-        SendIO(&u->timer.tr_node);
-        if (!(Wait(port_bit | timer_bit) & timer_bit) || !CheckIO(&u->timer.tr_node))
-            AbortIO(&u->timer.tr_node);
-        WaitIO(&u->timer.tr_node);
-        SetSignal(0, timer_bit);
+        /* the tick keeps running across wake-ups by requests and interrupts, so that the times counted
+         * from it stay true */
+        if (!timer_out) {
+            u->timer.tr_node.io_Command = TR_ADDREQUEST;
+            u->timer.tr_time.tv_secs = 0;
+            u->timer.tr_time.tv_micro = tick * 1000;
+            SendIO(&u->timer.tr_node);
+            timer_out = TRUE;
+            sent = tick;
+        }
+        Wait(port_bit | timer_bit | u->irq_mask);
+        elapsed = 0;
+        if (CheckIO(&u->timer.tr_node)) {
+            WaitIO(&u->timer.tr_node);
+            SetSignal(0, timer_bit);
+            timer_out = FALSE;
+            elapsed = sent;
+        }
 
         while ((req = (struct IOUsbHWReq *)GetMsg(&u->port)))
             task_request(u, req);
         if (u->running) {
             reg_write(u, HcInterruptStatus, 0x7fffffffUL);     /* lets the controller hand over its done queue */
             for (n = 0; n < SLOTS; n++)
-                slot_poll(u, &u->slot[n], tick);
+                slot_poll(u, &u->slot[n], elapsed);
             start_pending(u);
             root_changes(u);
+            if (u->irq_on)
+                reg_write(u, HcInterruptEnable, 0x80000000UL);
         }
         for (n = 0; n < SLOTS; n++)
             if (u->slot[n].state != FREE)

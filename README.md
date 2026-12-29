@@ -3,7 +3,7 @@
 USB host controller driver of the SpeedUP PPC 1200 (SUP1200) accelerator card for the
 [Neptune USB stack](https://github.com/rondoval/neptune-usb-stack) on AmigaOS 3.x.
 
-**State: first version, run in an emulator only. There is no hardware; nothing here is tested on a real
+**State: early version (1.1), run in an emulator only. There is no hardware; nothing here is tested on a real
 controller.**
 
 ## What it is
@@ -16,7 +16,10 @@ register layout; it contains no code of another driver.
 
 - Unit 0 is the first OHCI function. The first open finds the controller and starts the driver task.
 - Control, interrupt and bulk transfers; the root hub is emulated.
-- Not interrupt driven: the task looks at the controller every 4 ms while something is under way.
+- Since 1.1 the controller's interrupt (done queue, root hub change) wakes the task, when
+  `pci_add_intserver()` of openpci.library hands one out; the tick (4 ms while something is under way, 40 ms
+  idle) stays as the fall-back and counts the NAK time-outs. Without an interrupt the tick does all the work,
+  as in 1.0.
 - All data are copied through pages of the driver, so that the controller only touches memory it reaches.
 
 Not done: isochronous transfers and the real-time commands, bus suspend / resume, high speed (the EHCI
@@ -50,6 +53,11 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
   report, one that ends by its NAK time-out, aborting a waiting transfer and a waiting root hub request.
 - The OHCI model itself was also driven by the AmigaOS 4.1 OHCI driver (Update 3), which enumerated both
   test devices - so the model is not only this driver's reading of the specification.
+
+- Version 1.1: the same tests again in interrupt operation (direct test on both machine layouts, key text
+  through Neptune, boot menu); the emulator's log shows the server switching the master enable off and the
+  task switching it on again. That a PCI interrupt reaches a 68k server at all was checked separately
+  (`sim/fsuae/pciirqtest.c`: about 1000 start-of-frame interrupts in a second, on both layouts).
 
 Not tested: bulk transfers, long transfers, unplugging, a hub, more than two devices, mass storage,
 anything on hardware.
