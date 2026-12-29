@@ -3,18 +3,55 @@
 USB host controller driver of the SpeedUP PPC 1200 (SUP1200) accelerator card for the
 [Neptune USB stack](https://github.com/rondoval/neptune-usb-stack) on AmigaOS 3.x.
 
-**State: empty. Nothing is written yet, nothing has run, there is no hardware.**
+**State: first version, run in an emulator only. There is no hardware; nothing here is tested on a real
+controller.**
 
-Planned:
+## What it is
 
-- a `.device` with the USB hardware interface Neptune talks to (`docs/usbhardware.doc` there),
-  for the USB 2.0 controller of the card behind its PCI Express switch, found through
-  `openpci.library`;
-- usable from the card ROM together with Neptune's ROM start module, so that a USB keyboard
-  and mouse work in the boot menu;
-- CMake build, as all parts of the project.
+One file, `supusb.c`: a `.device` that drives one OHCI function (PCI class 0C0310) found through
+`openpci.library` and speaks the classic host controller interface of Neptune (`docs/usbhardware.doc` and
+`include/devices/usbhardware.h` there). Written for this project from that description and the OpenHCI
+register layout; it contains no code of another driver.
 
-Licence: AROS Public License 1.1 (`LICENSE`), the licence of Neptune and of the AROS USB
-stack, so that code can go back and forth.
+- Unit 0 is the first OHCI function. The first open finds the controller and starts the driver task.
+- Control, interrupt and bulk transfers; the root hub is emulated.
+- Not interrupt driven: the task looks at the controller every 4 ms while something is under way.
+- All data are copied through pages of the driver, so that the controller only touches memory it reaches.
+
+Not done: isochronous transfers and the real-time commands, bus suspend / resume, high speed (the EHCI
+function is left alone, so the ports stay with the OHCI function - nothing works behind a high-speed hub),
+bandwidth accounting and interrupt intervals, a closing empty packet after OUT data that fill whole packets,
+control transfers with more than 16 KiB of data, more than one controller, unloading.
+
+Open for real hardware: processor caches against the controller's memory accesses, use of the interrupt
+line, the limits of the card's PCI bridge for memory the controller may reach (taken as 40000000-BFFFFFFF on
+a bridge of the G-REX kind).
+
+## Tested (emulator only, 2026-12-29)
+
+FS-UAE with the SpeedUP PPC 1200 model, whose OHCI part and two test devices were written by the same project
+from memory of the OHCI layout - so the model and the driver may share a misreading. Card ROM with this
+driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Neptune's ROM start module:
+
+- Kickstart 3.1 and 3.2: Neptune opens the driver, finds the root hub and both devices, gives them
+  addresses and configures them; no transfer ends with an error.
+- A text typed by the test keyboard arrives in a console window (`hello`, `sup1200 ok`).
+- The test mouse's reports are fetched; that the pointer moves was not looked at.
+
+Not tested: bulk transfers, long transfers, time-outs, aborting, stalls, unplugging, a hub, more than two
+devices, mass storage, the boot menu of the card, anything on hardware.
+
+## Build
+
+    cmake -S . -B build [-DNEPTUNE_INCLUDE=<neptune>/include] [-DOPENPCI_INCLUDE=<openpci.library>]
+    cmake --build build        # -> build/out/supusb.device
+
+Needs `m68k-amigaos-gcc` (`M68K_BIN`, default `/opt/amiga/bin`). Inside the SpeedUP PPC 1200 tree it is built
+as a subdirectory when the option `SPEEDUP_ROM_USB` is on.
+
+## Licence
+
+AROS Public License 1.1 (`LICENSE`), the licence of Neptune and of the AROS USB stack, so that code can go
+back and forth.
 
 Copyright (C) 2026 SpeedUP PPC 1200 project
