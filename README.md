@@ -1,4 +1,4 @@
-# supusb.device
+# supusb.device (builds `pciusb.device`)
 
 USB host controller driver of the SpeedUP PPC 1200 (SUP1200) accelerator card for the
 [Neptune USB stack](https://github.com/rondoval/neptune-usb-stack) on AmigaOS 3.x.
@@ -8,7 +8,8 @@ controller.**
 
 ## What it is
 
-One file, `supusb.c`: a `.device` that drives one OHCI function (PCI class 0C0310) found through
+One file, `pciusb.c`: a device named **`pciusb.device`** - the name of the PCI USB driver of AROS, chosen
+so that set-ups written for that name fit; it shares no code with that driver - that drives one OHCI function (PCI class 0C0310) found through
 `openpci.library` and speaks the classic host controller interface of Neptune (`docs/usbhardware.doc` and
 `include/devices/usbhardware.h` there). Written for this project from that description and the OpenHCI
 register layout; it contains no code of another driver.
@@ -47,7 +48,7 @@ devices, mass storage, the boot menu of the card, anything on hardware.
 ## Build
 
     cmake -S . -B build [-DNEPTUNE_INCLUDE=<neptune>/include] [-DOPENPCI_INCLUDE=<openpci.library>]
-    cmake --build build        # -> build/out/supusb.device
+    cmake --build build        # -> build/out/pciusb.device
 
 Needs `m68k-amigaos-gcc` (`M68K_BIN`, default `/opt/amiga/bin`) and the headers of two other repositories:
 Neptune's `include/` and the openpci.library sources. A lone clone does not build without them. Inside the SpeedUP PPC 1200 tree it is built

@@ -1,4 +1,4 @@
-# supusb.device - USB host controller driver of the SpeedUP PPC 1200 for the Neptune USB stack.
+# pciusb.device (repository supusb.device) - USB host controller driver of the SpeedUP PPC 1200 for the Neptune USB stack.
 # Builds alone or as a subdirectory of the SpeedUP PPC 1200 tree. Needs m68k-amigaos-gcc and two header sets:
 #   NEPTUNE_INCLUDE  include directory of the Neptune USB stack (devices/usbhardware.h)
 #   OPENPCI_INCLUDE  root of the openpci.library sources (libraries/openpci.h)
@@ -25,12 +25,12 @@ endif()
 
 set(S "${CMAKE_CURRENT_SOURCE_DIR}")
 add_custom_command(
-    OUTPUT "${SUPUSB_OUT}/supusb.device"
+    OUTPUT "${SUPUSB_OUT}/pciusb.device"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${SUPUSB_OUT}"
     COMMAND ${CMAKE_COMMAND} -E env "PATH=${M68K_BIN}:$ENV{PATH}" "${SUPUSB_CC}" -m68020-60 -O1 -Wall -Wno-pointer-sign
             -fno-toplevel-reorder -nostartfiles -nostdlib "-I${NEPTUNE_INCLUDE}" "-I${OPENPCI_INCLUDE}"
-            -o "${SUPUSB_OUT}/supusb.device" "${S}/supusb.c" -lgcc
-    DEPENDS "${S}/supusb.c"
-    COMMENT "supusb.device"
+            -o "${SUPUSB_OUT}/pciusb.device" "${S}/pciusb.c" -lgcc
+    DEPENDS "${S}/pciusb.c"
+    COMMENT "pciusb.device"
     VERBATIM)
-add_custom_target(supusb ALL DEPENDS "${SUPUSB_OUT}/supusb.device")
+add_custom_target(supusb ALL DEPENDS "${SUPUSB_OUT}/pciusb.device")

@@ -1,8 +1,11 @@
 /*
- * supusb.device - USB host controller driver of the SpeedUP PPC 1200 for the Neptune USB stack.
+ * pciusb.device - USB host controller driver of the SpeedUP PPC 1200 for the Neptune USB stack.
  *
  * Copyright (C) 2026 SpeedUP PPC 1200 project
  * Licence: AROS Public License 1.1 (LICENSE)
+ *
+ * The device is called pciusb.device, as the PCI USB driver of AROS is, so that set-ups written for that name
+ * fit (user decision 2026-12-29); it shares nothing else with that driver. The repository keeps its name.
  *
  * Drives one OHCI function (PCI class 0C0310) that openpci.library has found, and speaks the classic host
  * controller interface (the V1 / V2 request of devices/usbhardware.h, described in Neptune's
@@ -51,7 +54,7 @@
 #define SysBase (*(struct ExecBase **)4UL)
 
 /* First code of the file (built with -fno-toplevel-reorder): started as a program, the device just returns. */
-LONG supusb_not_a_program(void)
+LONG pciusb_not_a_program(void)
 {
     return -1;
 }
@@ -170,9 +173,9 @@ struct SupUsb {
     UWORD toggle_in[128], toggle_out[128];
 };
 
-static const char dev_name[] = "supusb.device";
-static const char dev_id[] = "supusb.device 1.0 (29.12.2026) SpeedUP PPC 1200 project\r\n";
-static const char task_name[] = "supusb.device";
+static const char dev_name[] = "pciusb.device";
+static const char dev_id[] = "pciusb.device 1.0 (29.12.2026) SpeedUP PPC 1200 project\r\n";
+static const char task_name[] = "pciusb.device";
 static const char text_maker[] = "SpeedUP PPC 1200 project";
 static const char text_product[] = "SpeedUP PPC 1200 USB (OHCI)";
 static const char text_description[] = "OHCI host controller driver, polled";
@@ -1083,9 +1086,9 @@ static const ULONG init_table[] = {
     sizeof(struct SupUsb), (ULONG)functions, 0, (ULONG)D_Init
 };
 
-extern const struct Resident supusb_resident;
-const struct Resident supusb_resident = {
-    RTC_MATCHWORD, (struct Resident *)&supusb_resident, (APTR)(&supusb_resident + 1),
+extern const struct Resident pciusb_resident;
+const struct Resident pciusb_resident = {
+    RTC_MATCHWORD, (struct Resident *)&pciusb_resident, (APTR)(&pciusb_resident + 1),
     RTF_AUTOINIT | RTF_COLDSTART, DEV_VERSION, NT_DEVICE, 0,
     (char *)dev_name, (char *)dev_id, (APTR)init_table
 };
