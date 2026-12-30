@@ -34,3 +34,36 @@ add_custom_command(
     COMMENT "pciusb.device"
     VERBATIM)
 add_custom_target(supusb ALL DEPENDS "${SUPUSB_OUT}/pciusb.device")
+
+# The full driver (OHCI, EHCI; from the AROS driver, see full/README.md): same name, higher version, kept in its
+# own directory. It is the one for the installed system and replaces the smaller ROM driver above.
+set(FULL "${S}/full")
+set(FULL_SOURCES pciusb_dev.c pciusb_openpci.c uhwcmd.c buffer.c ohci/ohci_hcd.c ohci/ohci_hcport.c ohci/ohci_isoch.c
+    ehci/ehci_hcd.c ehci/ehci_hcport.c ehci/ehci_isoch.c uhci/uhci_hcd.c uhci/uhci_hcport.c uhci/uhci_isoch.c)
+file(GLOB_RECURSE FULL_HEADERS "${FULL}/*.h")
+set(FULL_OBJ "${CMAKE_CURRENT_BINARY_DIR}/full")
+set(FULL_OBJECTS "")
+foreach(src ${FULL_SOURCES})
+    string(REPLACE "/" "_" obj "${src}")
+    string(REPLACE ".c" ".o" obj "${obj}")
+    add_custom_command(
+        OUTPUT "${FULL_OBJ}/${obj}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${FULL_OBJ}"
+        COMMAND ${CMAKE_COMMAND} -E env "PATH=${M68K_BIN}:$ENV{PATH}" "${SUPUSB_CC}" -m68020-60 -O1 -Wall -Wno-pointer-sign
+                -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function -Wno-shift-count-overflow
+                -fno-toplevel-reorder "-I${NEPTUNE_INCLUDE}" "-I${OPENPCI_INCLUDE}/gcc-include" "-I${OPENPCI_INCLUDE}"
+                "-I${FULL}/compat" "-I${FULL}" -include "${FULL}/compat.h" -c "${FULL}/${src}" -o "${FULL_OBJ}/${obj}"
+        DEPENDS "${FULL}/${src}" ${FULL_HEADERS}
+        COMMENT "pciusb.device (full): ${src}"
+        VERBATIM)
+    list(APPEND FULL_OBJECTS "${FULL_OBJ}/${obj}")
+endforeach()
+add_custom_command(
+    OUTPUT "${SUPUSB_OUT}/full/pciusb.device"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SUPUSB_OUT}/full"
+    COMMAND ${CMAKE_COMMAND} -E env "PATH=${M68K_BIN}:$ENV{PATH}" "${SUPUSB_CC}" -m68020-60 -nostartfiles -nostdlib
+            -o "${SUPUSB_OUT}/full/pciusb.device" ${FULL_OBJECTS} -lgcc
+    DEPENDS ${FULL_OBJECTS}
+    COMMENT "pciusb.device (full)"
+    VERBATIM)
+add_custom_target(supusb_full ALL DEPENDS "${SUPUSB_OUT}/full/pciusb.device")
