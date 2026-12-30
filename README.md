@@ -43,7 +43,8 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
 - Kickstart 3.1 and 3.2: Neptune opens the driver, finds the root hub and both devices, gives them
   addresses and configures them; no transfer ends with an error (counted in the 3.1 run).
 - A text typed by the test keyboard arrives in a console window (`hello`, `sup1200 ok`).
-- The test mouse's reports are fetched; that the pointer moves was not looked at.
+- The test mouse's reports are fetched and the pointer moves (screenshots with and without the mouse
+  script compared).
 
 - The card's boot menu is operated with the test keyboard, and Esc held on it opens the menu.
 - The driver alone, without a USB stack (test program `sim/fsuae/usbhwtest.c` of the main project, 32
