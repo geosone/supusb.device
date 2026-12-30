@@ -117,12 +117,17 @@ one on the OHCI path.
   does its reset recovery) come back with the right result and block 0 reads correctly after each - over
   OHCI (Kickstart 3.1, 3.2) and over EHCI (3.2), also with the drive behind the hub, and with a drive that
   does not stall after a short answer.
+- Drive pulled out in the middle of a write or read command (2026-12-30, full speed, Kickstart 3.1 and 3.2):
+  the transfer ends with a time-out within the same second, Neptune releases the device and enumerates it
+  again after plugging in. The program that was using the file stays blocked and the partition is not
+  mounted again - above this driver (the small driver shows the same), cause not established; see the main
+  project's `docs/card-rom.md`.
 - Changed against AROS on 2026-12-30 (`ehci/ehci_hcd.c`, asynchronous list): when a transfer ends in a
   stall, the bytes that arrived before the stall are counted, as the OHCI path does. Before, a high-speed
   drive that sent 512 of 1024 announced bytes and stalled gave a transfer of 0 bytes.
 
 Not tested: isochronous transfers, split transactions (a full- or low-speed device behind a high-speed
-hub), a high-speed hub, pulling a device out during a transfer, more than one
+hub), a high-speed hub, more than one
 device behind the EHCI function, suspend and resume, the UHCI code (built, never reached), anything on
 hardware.
 

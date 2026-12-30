@@ -92,8 +92,13 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
   short and then stalls, a read and a write the drive refuses, and four phase-error cases come back with
   the right result, and block 0 reads correctly after each.
 
-Not tested: unplugging with this driver (tested with the full driver only), more than four devices,
-anything on hardware.
+- Drive pulled out in the middle of a write command (2026-12-30, Kickstart 3.2): the transfer ends with
+  a time-out at once, Neptune releases the device and enumerates it again after plugging in; the program
+  using the file stays blocked and the partition is not mounted again (the same with the full driver;
+  above the driver, cause not established).
+
+Not tested: unplugging an idle device with this driver (tested with the full driver only), more than
+four devices, anything on hardware.
 
 ## Open: interrupts and a restart
 
