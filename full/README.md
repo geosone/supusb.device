@@ -108,8 +108,9 @@ one on the OHCI path.
 - USB drive, hub, unplugging (2026-12-30, with the Neptune stack; emulator's drive, hub and unplug switch):
   a drive is mounted and a file test passes (200000 bytes read, 300000 written and read back, checked in the
   image on the host) - full speed over OHCI and high speed over EHCI, Kickstart 3.1 and 3.2, also with the
-  transfer buffer in chip memory; the drive and a mouse behind a full-speed hub; drive, hub or keyboard
-  pulled out and plugged in again work afterwards; a drive pulled out for good leaves no hang.
+  transfer buffer in chip memory; the drive and a mouse behind a full-speed hub; drive (both speeds), full-speed
+  hub or keyboard pulled out and plugged in again work afterwards; a high-speed drive pulled out for good
+  leaves no hang.
 
 Not tested: isochronous transfers, split transactions (a full- or low-speed device behind a high-speed
 hub), a high-speed hub, pulling a device out during a transfer, a failing drive command, more than one
