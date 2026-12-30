@@ -119,9 +119,11 @@ one on the OHCI path.
   does not stall after a short answer.
 - Drive pulled out in the middle of a write or read command (2026-12-30, full speed, Kickstart 3.1 and 3.2):
   the transfer ends with a time-out within the same second, Neptune releases the device and enumerates it
-  again after plugging in. The program that was using the file stays blocked and the partition is not
-  mounted again - above this driver (the small driver shows the same), cause not established; see the main
-  project's `docs/card-rom.md`.
+  again after plugging in - over OHCI and over EHCI. With no file open (raw writes through `HD_SCSICMD`)
+  everything recovers: the write returns an error, the partition is unmounted and mounted again, later reads
+  are right. With a file open on the volume the program using it stays blocked and the partition is not
+  mounted again; that sits between the file system and the class's unmount code, not in this driver. See
+  the main project's `docs/card-rom.md`.
 - Changed against AROS on 2026-12-30 (`ehci/ehci_hcd.c`, asynchronous list): when a transfer ends in a
   stall, the bytes that arrived before the stall are counted, as the OHCI path does. Before, a high-speed
   drive that sent 512 of 1024 announced bytes and stalled gave a transfer of 0 bytes.

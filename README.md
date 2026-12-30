@@ -95,7 +95,7 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
 - Drive pulled out in the middle of a write command (2026-12-30, Kickstart 3.2): the transfer ends with
   a time-out at once, Neptune releases the device and enumerates it again after plugging in; the program
   using the file stays blocked and the partition is not mounted again (the same with the full driver;
-  above the driver, cause not established).
+  with no file open the full driver's runs recover completely, so this is not in the driver).
 
 Not tested: unplugging an idle device with this driver (tested with the full driver only), more than
 four devices, anything on hardware.
