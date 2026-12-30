@@ -89,15 +89,20 @@ one on the OHCI path.
 - In the card ROM in place of the small driver (test build, `-DSPEEDUP_ROM_USB_FULL=ON`), with Neptune's
   boot parts: the card's boot menu is operated with the USB test keyboard, and Esc held on it opens the
   menu (Kickstart 3.1 and 3.2).
-- As the disk driver over the ROM's small one: `SUPModules` (main project) finds `DEVS:pciusb.device` 2.0
+- As the disk driver over the ROM's small one: `SUPModules` (main project) finds `DEVS:USBHardware/pciusb.device` 2.0
   newer than the running 1.2, keeps it over one reset, and the card's loader starts it instead; afterwards
   2.0 is the open device and the keyboard is enumerated again (Kickstart 3.1 and 3.2).
 
 - With Neptune and the high-speed test device on the second port: the device gets its address and
   configuration through the EHCI function while the keyboard on the first port works through the OHCI
   function (Kickstart 3.2).
-- On an installed AmigaOS 3.9: the main project's Installer script copies the driver to DEVS:; with a card
-  ROM that has the USB boot parts the system restarts once and 2.0 is the device in memory afterwards.
+- On an installed AmigaOS 3.9: the main project's Installer script copies the driver to
+  `DEVS:USBHardware` (the only drawer Neptune loads a controller driver from) and, on request, the Neptune
+  stack; with a card ROM that has the USB boot parts the system restarts once and 2.0 is the device in
+  memory afterwards; with a ROM without them Neptune loads the driver from disk. In both cases keyboard
+  and mouse are bound.
+- Stack and driver entirely from disk (ROM without USB parts): two keys typed on the test keyboard reach
+  input.device (Kickstart 3.1 and 3.2).
 - A ROM with the USB boot parts and nothing plugged in boots (Kickstart 3.1 and 3.2).
 
 Not tested: isochronous transfers, split transactions (a full- or low-speed device behind a high-speed

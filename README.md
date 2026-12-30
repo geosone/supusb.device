@@ -12,6 +12,9 @@ Two drivers of the same device name live here:
 - `full/` - the full one (2.x), OHCI and EHCI, the AROS driver on openpci.library; see `full/README.md`. It
   is the one for the installed system and takes the ROM driver's place there.
 
+On disk the driver belongs in `DEVS:USBHardware/pciusb.device`: the Neptune stack loads a host controller
+driver that is not in memory from that drawer only.
+
 The rest of this file is about the small driver.
 
 ## What it is
