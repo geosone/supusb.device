@@ -56,7 +56,7 @@ extern UBYTE pciusb_regswap;                    /* registers arrive byte-swapped
 
 #define VERSION_NUMBER  2
 #define REVISION_NUMBER 0
-#define NSDEVTYPE_USBHARDWARE 9     /* as in the AROS and Poseidon headers */
+#define NSDEVTYPE_USBHARDWARE NSDEVTYPE_UNKNOWN     /* as the AROS header devices/newstyle.h has it */
 
 /* I/O port access, used by the UHCI code only; UHCI controllers are not taken into the unit list */
 #define WORDIN(port)        (0)

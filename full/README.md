@@ -44,6 +44,14 @@ Written for this driver: `compat.h` (what the AROS sources need under AmigaOS 3.
   taken into the unit list: their registers lie in I/O space, which this driver does not reach.
 - AROS calls a reset handler at a machine reset; AmigaOS 3.x has nothing of the kind. The controller keeps
   running across an Amiga reset unless the card's reset reaches it (hardware-open, as for the ROM driver).
+- Byte order in the EHCI code: the fields of queue heads and transfer descriptors lie in memory in
+  little-endian order, and so do the `..._Self` addresses. In several places a value read from such a field
+  was written through the swapping macro again (`WRITEMEM32_LE(&eqh->eqh_NextTD, etd->etd_Self)` and the
+  like: the first overlay of control, interrupt and bulk queue heads, the pointer to the first descriptor,
+  the link written when a queue head is taken out of the asynchronous list). On a little-endian machine
+  that is no change; on the 68k it turned the addresses round, and the first transfer stopped the
+  controller. These are plain copies now (marked "both little-endian in memory", 44 lines). The table
+  `ehc_IsoAnchor`, which the isochronous code treats as being in the processor's order, is filled that way.
 - An aborted root hub request (the wait for a port change) is answered with `IOERR_ABORTED`; in the AROS
   code it was taken from the queue without an answer, and its sender waited for ever.
 - No debug output.
@@ -52,6 +60,34 @@ Written for this driver: `compat.h` (what the AROS sources need under AmigaOS 3.
 
 Built with the small driver by the `CMakeLists.txt` above; the result is `<out>/full/pciusb.device`.
 
-## State
+## State and tests (emulator only, 2026-12-30)
 
-See `../README.md`.
+Version 2.0. FS-UAE with the SpeedUP PPC 1200 model (PI7C9X440SL: one OHCI and one EHCI function, two
+ports). The model's OHCI part has also been driven by the AmigaOS 4.1 OHCI driver; its EHCI schedules
+(asynchronous list, queue heads of the periodic list) and the high-speed test device were written by this
+project from memory of the EHCI data structures, not checked against the specification. A pass on the EHCI
+path therefore shows that this driver and the model agree, not that either is right.
+
+- Direct test without a USB stack (`sim/fsuae/usbhwtest.c` of the main project), driver loaded from DEVS:,
+  Kickstart 3.1 and 3.2, also with the emulator's 68k data cache model:
+  - low-speed keyboard on port 1 and full-speed bulk device on port 2 - the driver starts the EHCI
+    function, takes both ports, finds them not enabled after the reset, hands them to the OHCI function and
+    works them there: 48 checks, all pass;
+  - high-speed bulk device on port 2 - it stays with the EHCI function: 55 checks, all pass (control
+    transfers, 10000 bytes out and back in 512-byte packets, short answers allowed and not allowed, NAK
+    time-out, a halted endpoint and its recovery, data toggles as the device expects them, an interrupt
+    endpoint: two reports, time-out, abort of a waiting transfer).
+- In the card ROM in place of the small driver (test build, `-DSPEEDUP_ROM_USB_FULL=ON`), with Neptune's
+  boot parts: the card's boot menu is operated with the USB test keyboard, and Esc held on it opens the
+  menu (Kickstart 3.1 and 3.2).
+- As the disk driver over the ROM's small one: `SUPModules` (main project) finds `DEVS:pciusb.device` 2.0
+  newer than the running 1.2, keeps it over one reset, and the card's loader starts it instead; afterwards
+  2.0 is the open device and the keyboard is enumerated again (Kickstart 3.1 and 3.2).
+
+Not tested: isochronous transfers, split transactions (a full- or low-speed device behind a high-speed
+hub), hubs at all, unplugging, mass storage, more than one device behind the EHCI function, suspend and
+resume, the UHCI code (built, never reached), anything on hardware.
+
+Open for hardware, besides what `../README.md` lists: the cache calls (`CACRF_ClearD` standing in for an
+invalidate), 8- and 16-bit register accesses under the detected register view, and whether the controller's
+EHCI function needs the overlay quirks AROS switches on for every EHCI controller.

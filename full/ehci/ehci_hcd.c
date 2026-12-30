@@ -142,7 +142,7 @@ static void ehciFinishRequest(struct PCIUnit *unit, struct IOUsbHWReq *ioreq)
     UWORD dir;
 
     // unlink from schedule
-    WRITEMEM32_LE(&eqh->eqh_Pred->eqh_NextQH, eqh->eqh_Succ->eqh_Self);
+    eqh->eqh_Pred->eqh_NextQH = eqh->eqh_Succ->eqh_Self;   /* both little-endian in memory */
     CacheClearE(&eqh->eqh_Pred->eqh_NextQH, 32, CACRF_ClearD);
     SYNC;
 
@@ -408,7 +408,7 @@ void ehciHandleFinishedTDs(struct PCIController *hc)
                     CONSTWRITEMEM32_LE(&predetd->etd_AltNextTD, EHCI_TERMINATE);
                     SYNC;
                     etd = eqh->eqh_FirstTD;
-                    WRITEMEM32_LE(&eqh->eqh_NextTD, etd->etd_Self);
+                    eqh->eqh_NextTD = etd->etd_Self;   /* both little-endian in memory */
                     CacheClearE(&eqh->eqh_NextTD, 16, CACRF_ClearD);
                     SYNC;
                     unit->hu_NakTimeoutFrame[devadrep] =
@@ -592,8 +592,8 @@ void ehciScheduleCtrlTDs(struct PCIController *hc)
         WRITEMEM32_LE(&eqh->eqh_EPCaps, epcaps);
         CONSTWRITEMEM32_LE(&eqh->eqh_CtrlStatus, 0);
         CONSTWRITEMEM32_LE(&eqh->eqh_CurrTD, 0);
-        WRITEMEM32_LE(&eqh->eqh_AltNextTD, setupetd->etd_Self);
-        WRITEMEM32_LE(&eqh->eqh_NextTD, setupetd->etd_Self);
+        eqh->eqh_AltNextTD = setupetd->etd_Self;   /* both little-endian in memory */
+        eqh->eqh_NextTD = setupetd->etd_Self;   /* both little-endian in memory */
         CacheClearE(&eqh->eqh_CurrTD, 16, CACRF_ClearD);
         CacheClearE(&eqh->eqh_NextTD, 16, CACRF_ClearD);
 
@@ -686,15 +686,15 @@ void ehciScheduleCtrlTDs(struct PCIController *hc)
 
         if (hc->hc_Quirks & HCQ_EHCI_OVERLAY_CTRL_FILL) {
             // due to sillicon bugs, we fill in the first overlay ourselves.
-            WRITEMEM32_LE(&eqh->eqh_CurrTD, setupetd->etd_Self);
-            WRITEMEM32_LE(&eqh->eqh_NextTD, setupetd->etd_NextTD);
-            WRITEMEM32_LE(&eqh->eqh_AltNextTD, setupetd->etd_AltNextTD);
-            WRITEMEM32_LE(&eqh->eqh_CtrlStatus, setupetd->etd_CtrlStatus);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[0], setupetd->etd_BufferPtr[0]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[1], setupetd->etd_BufferPtr[1]);
+            eqh->eqh_CurrTD = setupetd->etd_Self;   /* both little-endian in memory */
+            eqh->eqh_NextTD = setupetd->etd_NextTD;   /* both little-endian in memory */
+            eqh->eqh_AltNextTD = setupetd->etd_AltNextTD;   /* both little-endian in memory */
+            eqh->eqh_CtrlStatus = setupetd->etd_CtrlStatus;   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[0] = setupetd->etd_BufferPtr[0];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[1] = setupetd->etd_BufferPtr[1];   /* both little-endian in memory */
             WRITEMEM32_LE(&eqh->eqh_BufferPtr[2], 0);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[0], setupetd->etd_ExtBufferPtr[0]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[1], setupetd->etd_ExtBufferPtr[1]);
+            eqh->eqh_ExtBufferPtr[0] = setupetd->etd_ExtBufferPtr[0];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[1] = setupetd->etd_ExtBufferPtr[1];   /* both little-endian in memory */
             WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[2], 0);
             CacheClearE(&eqh->eqh_CurrTD, 32, CACRF_ClearD);
         }
@@ -838,8 +838,8 @@ void ehciScheduleIntTDs(struct PCIController *hc)
                 predetd->etd_AltNextTD = ehcihcp->ehc_ShortPktEndTD->etd_Self;
             } else {
                 eqh->eqh_FirstTD = etd;
-                WRITEMEM32_LE(&eqh->eqh_AltNextTD, etd->etd_Self);
-                WRITEMEM32_LE(&eqh->eqh_NextTD, etd->etd_Self);
+                eqh->eqh_AltNextTD = etd->etd_Self;   /* both little-endian in memory */
+                eqh->eqh_NextTD = etd->etd_Self;   /* both little-endian in memory */
                 CacheClearE(&eqh->eqh_CurrTD, 16, CACRF_ClearD);
                 CacheClearE(&eqh->eqh_NextTD, 16, CACRF_ClearD);
             }
@@ -881,20 +881,20 @@ void ehciScheduleIntTDs(struct PCIController *hc)
         if (hc->hc_Quirks & HCQ_EHCI_OVERLAY_INT_FILL) {
             // due to sillicon bugs, we fill in the first overlay ourselves.
             etd = eqh->eqh_FirstTD;
-            WRITEMEM32_LE(&eqh->eqh_CurrTD, etd->etd_Self);
-            WRITEMEM32_LE(&eqh->eqh_NextTD, etd->etd_NextTD);
-            WRITEMEM32_LE(&eqh->eqh_AltNextTD, etd->etd_AltNextTD);
-            WRITEMEM32_LE(&eqh->eqh_CtrlStatus, etd->etd_CtrlStatus);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[0], etd->etd_BufferPtr[0]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[1], etd->etd_BufferPtr[1]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[2], etd->etd_BufferPtr[2]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[3], etd->etd_BufferPtr[3]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[4], etd->etd_BufferPtr[4]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[0], etd->etd_ExtBufferPtr[0]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[1], etd->etd_ExtBufferPtr[1]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[2], etd->etd_ExtBufferPtr[2]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[3], etd->etd_ExtBufferPtr[3]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[4], etd->etd_ExtBufferPtr[4]);
+            eqh->eqh_CurrTD = etd->etd_Self;   /* both little-endian in memory */
+            eqh->eqh_NextTD = etd->etd_NextTD;   /* both little-endian in memory */
+            eqh->eqh_AltNextTD = etd->etd_AltNextTD;   /* both little-endian in memory */
+            eqh->eqh_CtrlStatus = etd->etd_CtrlStatus;   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[0] = etd->etd_BufferPtr[0];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[1] = etd->etd_BufferPtr[1];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[2] = etd->etd_BufferPtr[2];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[3] = etd->etd_BufferPtr[3];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[4] = etd->etd_BufferPtr[4];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[0] = etd->etd_ExtBufferPtr[0];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[1] = etd->etd_ExtBufferPtr[1];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[2] = etd->etd_ExtBufferPtr[2];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[3] = etd->etd_ExtBufferPtr[3];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[4] = etd->etd_ExtBufferPtr[4];   /* both little-endian in memory */
             CacheClearE(&eqh->eqh_CurrTD, 32, CACRF_ClearD);
         }
 
@@ -1017,8 +1017,8 @@ void ehciScheduleBulkTDs(struct PCIController *hc)
                 predetd->etd_AltNextTD = ehcihcp->ehc_ShortPktEndTD->etd_Self;
             } else {
                 eqh->eqh_FirstTD = etd;
-                WRITEMEM32_LE(&eqh->eqh_AltNextTD, etd->etd_Self);
-                WRITEMEM32_LE(&eqh->eqh_NextTD, etd->etd_Self);
+                eqh->eqh_AltNextTD = etd->etd_Self;   /* both little-endian in memory */
+                eqh->eqh_NextTD = etd->etd_Self;   /* both little-endian in memory */
                 CacheClearE(&eqh->eqh_CurrTD, 16, CACRF_ClearD);
                 CacheClearE(&eqh->eqh_NextTD, 16, CACRF_ClearD);
             }
@@ -1064,20 +1064,20 @@ void ehciScheduleBulkTDs(struct PCIController *hc)
         if (hc->hc_Quirks & HCQ_EHCI_OVERLAY_BULK_FILL) {
             // due to sillicon bugs, we fill in the first overlay ourselves.
             etd = eqh->eqh_FirstTD;
-            WRITEMEM32_LE(&eqh->eqh_CurrTD, etd->etd_Self);
-            WRITEMEM32_LE(&eqh->eqh_NextTD, etd->etd_NextTD);
-            WRITEMEM32_LE(&eqh->eqh_AltNextTD, etd->etd_AltNextTD);
-            WRITEMEM32_LE(&eqh->eqh_CtrlStatus, etd->etd_CtrlStatus);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[0], etd->etd_BufferPtr[0]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[1], etd->etd_BufferPtr[1]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[2], etd->etd_BufferPtr[2]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[3], etd->etd_BufferPtr[3]);
-            WRITEMEM32_LE(&eqh->eqh_BufferPtr[4], etd->etd_BufferPtr[4]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[0], etd->etd_ExtBufferPtr[0]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[1], etd->etd_ExtBufferPtr[1]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[2], etd->etd_ExtBufferPtr[2]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[3], etd->etd_ExtBufferPtr[3]);
-            WRITEMEM32_LE(&eqh->eqh_ExtBufferPtr[4], etd->etd_ExtBufferPtr[4]);
+            eqh->eqh_CurrTD = etd->etd_Self;   /* both little-endian in memory */
+            eqh->eqh_NextTD = etd->etd_NextTD;   /* both little-endian in memory */
+            eqh->eqh_AltNextTD = etd->etd_AltNextTD;   /* both little-endian in memory */
+            eqh->eqh_CtrlStatus = etd->etd_CtrlStatus;   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[0] = etd->etd_BufferPtr[0];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[1] = etd->etd_BufferPtr[1];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[2] = etd->etd_BufferPtr[2];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[3] = etd->etd_BufferPtr[3];   /* both little-endian in memory */
+            eqh->eqh_BufferPtr[4] = etd->etd_BufferPtr[4];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[0] = etd->etd_ExtBufferPtr[0];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[1] = etd->etd_ExtBufferPtr[1];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[2] = etd->etd_ExtBufferPtr[2];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[3] = etd->etd_ExtBufferPtr[3];   /* both little-endian in memory */
+            eqh->eqh_ExtBufferPtr[4] = etd->etd_ExtBufferPtr[4];   /* both little-endian in memory */
             CacheClearE(&eqh->eqh_CurrTD, 32, CACRF_ClearD);
         }
 
@@ -1493,7 +1493,7 @@ BOOL ehciInit(struct PCIController *hc, struct PCIUnit *hu)
                 }
             } while(++bitcnt < 11);
             *tabptr = eqh->eqh_Self;
-            ehcihcp->ehc_IsoAnchor[cnt] = eqh->eqh_Self;
+            ehcihcp->ehc_IsoAnchor[cnt] = READMEM32_LE(&eqh->eqh_Self);   /* kept in the processor's byte order */
             ehcihcp->ehc_IsoHead[cnt] = NULL;
             ehcihcp->ehc_IsoTail[cnt] = NULL;
             tabptr++;

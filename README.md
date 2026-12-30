@@ -6,6 +6,14 @@ USB host controller driver of the SpeedUP PPC 1200 (SUP1200) accelerator card fo
 **State: early version (1.2), run in an emulator only. There is no hardware; nothing here is tested on a real
 controller.**
 
+Two drivers of the same device name live here:
+
+- `pciusb.c` - the small one (1.x), OHCI only, written for this project. It is the one in the card ROM.
+- `full/` - the full one (2.x), OHCI and EHCI, the AROS driver on openpci.library; see `full/README.md`. It
+  is the one for the installed system and takes the ROM driver's place there.
+
+The rest of this file is about the small driver.
+
 ## What it is
 
 One file, `pciusb.c`: a device named **`pciusb.device`** - the name of the PCI USB driver of AROS, chosen
@@ -85,7 +93,7 @@ served. The emulator resets the function at every Amiga reset, so it cannot show
 ## Build
 
     cmake -S . -B build [-DNEPTUNE_INCLUDE=<neptune>/include] [-DOPENPCI_INCLUDE=<openpci.library>]
-    cmake --build build        # -> build/out/pciusb.device
+    cmake --build build        # -> build/out/pciusb.device and build/out/full/pciusb.device
 
 Needs `m68k-amigaos-gcc` (`M68K_BIN`, default `/opt/amiga/bin`) and the headers of two other repositories:
 Neptune's `include/` and the openpci.library sources. A lone clone does not build without them. Inside the SpeedUP PPC 1200 tree it is built
