@@ -62,7 +62,7 @@ LONG pciusb_not_a_program(void)
 #define REG(r, decl) register decl __asm(#r)
 
 #define DEV_VERSION  1
-#define DEV_REVISION 1
+#define DEV_REVISION 2
 
 /* openpci.library: called through the base kept in the device, no global base */
 #define OPCI(base, offset, type) ((type)((UBYTE *)(base)->openpci - (offset)))
@@ -95,6 +95,7 @@ typedef ULONG (*opci_addint)(REG(a0, struct Interrupt *server), REG(a1, struct p
 #define HcBulkHeadED        0x28
 #define HcBulkCurrentED     0x2c
 #define HcFmInterval        0x34
+#define HcFmNumber          0x3c
 #define HcPeriodicStart     0x40
 #define HcRhDescriptorA     0x48
 #define HcRhStatus          0x50
@@ -154,6 +155,7 @@ struct Slot {
     volatile ULONG *td;                  /* SLOT_TDS * four longs, then 16 bytes for the setup packet */
     UBYTE *buf;
     ULONG done, pass_len, last_head;
+    ULONG skip_frame;                    /* frame in which the skip bit was set */
 };
 
 struct SupUsb {
@@ -181,7 +183,7 @@ struct SupUsb {
 };
 
 static const char dev_name[] = "pciusb.device";
-static const char dev_id[] = "pciusb.device 1.1 (30.12.2026) SpeedUP PPC 1200 project\r\n";
+static const char dev_id[] = "pciusb.device 1.2 (30.12.2026) SpeedUP PPC 1200 project\r\n";
 static const char task_name[] = "pciusb.device";
 static const char text_maker[] = "SpeedUP PPC 1200 project";
 static const char text_product[] = "SpeedUP PPC 1200 USB (OHCI)";
@@ -555,6 +557,7 @@ static void slot_end(struct SupUsb *u, struct Slot *s, LONG error, ULONG moved)
     if (!error && in && s->done < req->iouh_Length && !(req->iouh_Flags & UHFF_ALLOWRUNTPKTS))
         error = UHIOERR_RUNTPACKET;
     s->req = 0;
+    s->skip_frame = reg_read(u, HcFmNumber) & 0xffff;
     s->state = COOLING;
     finish(req, error);
 }
@@ -564,8 +567,11 @@ static void slot_poll(struct SupUsb *u, struct Slot *s, ULONG tick)
     struct IOUsbHWReq *req = s->req;
     ULONG head, tail, moved, cc;
 
-    if ((s->state == COOLING || s->state == STOPPING) && !tick)
-        return;                                       /* woken by an interrupt: no frame has passed for sure */
+    /* the controller looks at the skip bit when it comes to the descriptor: only in a later frame it has
+     * left it for sure (two on, as the bit may have been set while the frame's lists were under way) */
+    if ((s->state == COOLING || s->state == STOPPING) &&
+        (((reg_read(u, HcFmNumber) & 0xffff) - s->skip_frame) & 0xffff) < 2)
+        return;
     if (s->state == COOLING) {
         s->state = FREE;
         return;
@@ -594,6 +600,7 @@ static void slot_poll(struct SupUsb *u, struct Slot *s, ULONG tick)
         } else
             return;
         MEM_SET(s->ed + 0, MEM_GET(s->ed + 0) | ED_SKIP);
+        s->skip_frame = reg_read(u, HcFmNumber) & 0xffff;
         s->state = STOPPING;
         return;
     }
@@ -1141,8 +1148,10 @@ static const ULONG init_table[] = {
     sizeof(struct SupUsb), (ULONG)functions, 0, (ULONG)D_Init
 };
 
-extern const struct Resident pciusb_resident;
-const struct Resident pciusb_resident = {
+/* long aligned: a device loaded from disk whose tag sat on a word boundary only was not found (emulator,
+ * Kickstart 3.2, 2026-12-30) */
+extern const struct Resident pciusb_resident __attribute__((aligned(4)));
+const struct Resident pciusb_resident __attribute__((aligned(4))) = {
     RTC_MATCHWORD, (struct Resident *)&pciusb_resident, (APTR)(&pciusb_resident + 1),
     RTF_AUTOINIT | RTF_COLDSTART, DEV_VERSION, NT_DEVICE, 0,
     (char *)dev_name, (char *)dev_id, (APTR)init_table

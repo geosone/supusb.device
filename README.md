@@ -3,7 +3,7 @@
 USB host controller driver of the SpeedUP PPC 1200 (SUP1200) accelerator card for the
 [Neptune USB stack](https://github.com/rondoval/neptune-usb-stack) on AmigaOS 3.x.
 
-**State: early version (1.1), run in an emulator only. There is no hardware; nothing here is tested on a real
+**State: early version (1.2), run in an emulator only. There is no hardware; nothing here is tested on a real
 controller.**
 
 ## What it is
@@ -59,8 +59,23 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
   task switching it on again. That a PCI interrupt reaches a 68k server at all was checked separately
   (`sim/fsuae/pciirqtest.c`: about 1000 start-of-frame interrupts in a second, on both layouts).
 
+- Version 1.2: that the interrupts carry the work was measured with scratch variants of the driver and the
+  run time of the direct test: normal 1.0 s; tick slowed to 500 ms with interrupts 1.6 s; tick slowed
+  without interrupts 7.5 s; normal tick without interrupts 1.1 s (the fall-back alone works).
+- After the skip bit is set the driver waits until the controller's frame number has moved on by two
+  (1.2); the emulator does a whole frame at once and cannot show the case this is for.
+- A build whose resident tag sat on a word boundary, not a long boundary, did not open when loaded from
+  DEVS: (Kickstart 3.1 and 3.2; which part refuses it was not isolated). The tag is long aligned now.
+
 Not tested: bulk transfers, long transfers, unplugging, a hub, more than two devices, mass storage,
 anything on hardware.
+
+## Open: interrupts and a restart
+
+From 1.1 on the controller's interrupts stay enabled while the driver runs, and the driver is never told
+that the machine restarts. On hardware the function must be quiet after an Amiga reset: either the reset
+reaches the chip, or early ROM code switches the function's interrupts off before the interrupt line is
+served. The emulator resets the function at every Amiga reset, so it cannot show the problem.
 
 ## Build
 
