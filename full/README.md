@@ -111,9 +111,18 @@ one on the OHCI path.
   transfer buffer in chip memory; the drive and a mouse behind a full-speed hub; drive (both speeds), full-speed
   hub or keyboard pulled out and plugged in again work afterwards; a high-speed drive pulled out for good
   leaves no hang.
+- Drive faults (2026-12-30, test `sim/fsuae/usbscsi.c` of the main project, after the emulator's drive and
+  hub were compared with the bulk-only transport specification and chapter 11 of USB 2.0): a read the drive
+  answers short and then stalls, a read and a write it refuses, and four phase-error cases (the class then
+  does its reset recovery) come back with the right result and block 0 reads correctly after each - over
+  OHCI (Kickstart 3.1, 3.2) and over EHCI (3.2), also with the drive behind the hub, and with a drive that
+  does not stall after a short answer.
+- Changed against AROS on 2026-12-30 (`ehci/ehci_hcd.c`, asynchronous list): when a transfer ends in a
+  stall, the bytes that arrived before the stall are counted, as the OHCI path does. Before, a high-speed
+  drive that sent 512 of 1024 announced bytes and stalled gave a transfer of 0 bytes.
 
 Not tested: isochronous transfers, split transactions (a full- or low-speed device behind a high-speed
-hub), a high-speed hub, pulling a device out during a transfer, a failing drive command, more than one
+hub), a high-speed hub, pulling a device out during a transfer, more than one
 device behind the EHCI function, suspend and resume, the UHCI code (built, never reached), anything on
 hardware.
 

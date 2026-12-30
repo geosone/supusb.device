@@ -87,8 +87,13 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
   is mounted and a file test passes (200000 bytes read, 300000 written and read back, checked in the image
   on the host); the same with the drive and a mouse behind a full-speed hub.
 
+- Drive faults (2026-12-30, Kickstart 3.2, test `sim/fsuae/usbscsi.c` of the main project, after the
+  emulator's drive was compared with the bulk-only transport specification): a read that the drive answers
+  short and then stalls, a read and a write the drive refuses, and four phase-error cases come back with
+  the right result, and block 0 reads correctly after each.
+
 Not tested: unplugging with this driver (tested with the full driver only), more than four devices,
-a failing drive command, anything on hardware.
+anything on hardware.
 
 ## Open: interrupts and a restart
 

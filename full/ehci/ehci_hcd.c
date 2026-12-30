@@ -333,6 +333,11 @@ void ehciHandleFinishedTDs(struct PCIController *hc)
                         } else {
                             pciusbError("EHCI", "STALLED!\n");
                             ioreq->iouh_Req.io_Error = UHIOERR_STALL;
+                            /* SpeedUP: the packets that came through before the stall count, as on
+                               the OHCI path (a drive that sends less than announced and then stalls) */
+                            if((ctrlstatus & ETCM_PIDCODE) != ETCF_PIDCODE_SETUP) {
+                                actual += etd->etd_Length - ((ctrlstatus & ETSM_TRANSLENGTH)>>ETSS_TRANSLENGTH);
+                            }
                         }
                         inspect = 0;
                         break;
