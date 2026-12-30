@@ -56,7 +56,7 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
 
 - The card's boot menu is operated with the test keyboard, and Esc held on it opens the menu.
 - The driver alone, without a USB stack (test program `sim/fsuae/usbhwtest.c` of the main project, 32
-  checks, all pass, also with the emulator's 68k data cache model): unit numbers, device query, bus reset,
+  checks - 33 since 2026-12-30, 48 with the bulk device -, all pass, also with the emulator's 68k data cache model): unit numbers, device query, bus reset,
   root hub requests, control transfers with short answers allowed and not allowed, a refused request and
   the recovery after it, an absent device address, data to the device, an interrupt transfer that gets a
   report, one that ends by its NAK time-out, aborting a waiting transfer and a waiting root hub request.

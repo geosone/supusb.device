@@ -56,6 +56,13 @@ Written for this driver: `compat.h` (what the AROS sources need under AmigaOS 3.
   code it was taken from the queue without an answer, and its sender waited for ever.
 - No debug output.
 
+Both corrections were checked against the unchanged AROS files: the 44 double-swap lines and the missing
+answer are in the tree of 2026-12-25.
+
+A property to know, unchanged from AROS: for a control transfer the driver's "endpoint busy" index includes
+`iouh_Dir`. A caller has to set it to `UHDIR_SETUP`, as Neptune does for the default pipe; a request that
+still carries `UHDIR_IN` from an earlier use leaves the endpoint marked busy after it ends.
+
 ## Build
 
 Built with the small driver by the `CMakeLists.txt` above; the result is `<out>/full/pciusb.device`.
