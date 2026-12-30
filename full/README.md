@@ -105,9 +105,16 @@ one on the OHCI path.
   input.device (Kickstart 3.1 and 3.2).
 - A ROM with the USB boot parts and nothing plugged in boots (Kickstart 3.1 and 3.2).
 
+- USB drive, hub, unplugging (2026-12-30, with the Neptune stack; emulator's drive, hub and unplug switch):
+  a drive is mounted and a file test passes (200000 bytes read, 300000 written and read back, checked in the
+  image on the host) - full speed over OHCI and high speed over EHCI, Kickstart 3.1 and 3.2, also with the
+  transfer buffer in chip memory; the drive and a mouse behind a full-speed hub; drive, hub or keyboard
+  pulled out and plugged in again work afterwards; a drive pulled out for good leaves no hang.
+
 Not tested: isochronous transfers, split transactions (a full- or low-speed device behind a high-speed
-hub), hubs at all, unplugging, mass storage, more than one device behind the EHCI function, suspend and
-resume, the UHCI code (built, never reached), anything on hardware.
+hub), a high-speed hub, pulling a device out during a transfer, a failing drive command, more than one
+device behind the EHCI function, suspend and resume, the UHCI code (built, never reached), anything on
+hardware.
 
 Open for hardware, besides what `../README.md` lists: the cache calls (`CACRF_ClearD` standing in for an
 invalidate), 8- and 16-bit register accesses under the detected register view, and whether the controller's

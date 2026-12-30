@@ -83,8 +83,12 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
   bytes out and back unchanged, short answers, NAK time-out, a halted endpoint and its recovery, data
   toggles as the device expects them (a scratch driver without the toggle reset is caught).
 
-Not tested: unplugging, a hub, more than two devices, mass storage,
-anything on hardware.
+- With the Neptune stack on top (2026-12-30, Kickstart 3.2): a full-speed USB drive (mass storage, bulk-only)
+  is mounted and a file test passes (200000 bytes read, 300000 written and read back, checked in the image
+  on the host); the same with the drive and a mouse behind a full-speed hub.
+
+Not tested: unplugging with this driver (tested with the full driver only), more than four devices,
+a failing drive command, anything on hardware.
 
 ## Open: interrupts and a restart
 
