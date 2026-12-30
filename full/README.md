@@ -70,10 +70,12 @@ Built with the small driver by the `CMakeLists.txt` above; the result is `<out>/
 ## State and tests (emulator only, 2026-12-30)
 
 Version 2.0. FS-UAE with the SpeedUP PPC 1200 model (PI7C9X440SL: one OHCI and one EHCI function, two
-ports). The model's OHCI part has also been driven by the AmigaOS 4.1 OHCI driver; its EHCI schedules
+ports). The model's OHCI part has also been driven by the AmigaOS 4.1 OHCI driver. Its EHCI schedules
 (asynchronous list, queue heads of the periodic list) and the high-speed test device were written by this
-project from memory of the EHCI data structures, not checked against the specification. A pass on the EHCI
-path therefore shows that this driver and the model agree, not that either is right.
+project and compared with the EHCI specification 1.0 (registers, port bits, queue head and qTD fields,
+queue advance, retirement); micro-frames, error and NAK counters, ping and the interrupt threshold are not
+modelled, and no other driver has run against that part. So a pass on the EHCI path is weaker evidence than
+one on the OHCI path.
 
 - Direct test without a USB stack (`sim/fsuae/usbhwtest.c` of the main project), driver loaded from DEVS:,
   Kickstart 3.1 and 3.2, also with the emulator's 68k data cache model:
