@@ -68,7 +68,11 @@ driver, `neptune.library` 6.5, the hub and boot keyboard / mouse classes and Nep
 - A build whose resident tag sat on a word boundary, not a long boundary, did not open when loaded from
   DEVS: (Kickstart 3.1 and 3.2; which part refuses it was not isolated). The tag is long aligned now.
 
-Not tested: bulk transfers, long transfers, unplugging, a hub, more than two devices, mass storage,
+- Full speed and bulk (emulator's bulk test device, 15 more checks of the direct test, 47 in all): 10000
+  bytes out and back unchanged, short answers, NAK time-out, a halted endpoint and its recovery, data
+  toggles as the device expects them (a scratch driver without the toggle reset is caught).
+
+Not tested: unplugging, a hub, more than two devices, mass storage,
 anything on hardware.
 
 ## Open: interrupts and a restart
